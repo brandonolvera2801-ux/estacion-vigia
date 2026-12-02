@@ -6,7 +6,7 @@
  *  Fase 1: Buffer dinamico de lecturas + estadisticas (malloc/realloc/free)
  *  Fase 2: Registro de eventos/alertas con LISTA ENLAZADA
  *  Fase 3: COLA de comandos (FIFO) + PILA de "deshacer" (LIFO)
- *  Extra : RECURSION, ORDENAMIENTO (merge sort) y BUSQUEDA (binaria/lineal)
+ *  Extra : RECURSION, ORDENAMIENTO (merge sort) y BUSQUEDA (lineal)
  *
  *  Tipos Abstractos de Datos (TAD) usados:
  *     Buffer         -> arreglo dinamico de lecturas
@@ -792,22 +792,6 @@ static double *buffer_copia_ordenada(const Buffer *b)
     return copia;
 }
 
-/* ----- BUSQUEDA BINARIA recursiva (requiere arreglo ordenado), O(log n) --
- * Devuelve la posicion en el arreglo ordenado o -1 si no existe.        */
-static int busqueda_binaria_rec(const double *a, int ini, int fin, double x)
-{
-    int med;
-
-    if (ini > fin)                      /* caso base: no encontrado */
-        return -1;
-    med = ini + (fin - ini) / 2;
-    if (fabs(a[med] - x) < EPS)         /* caso base: encontrado */
-        return med;
-    if (a[med] < x)
-        return busqueda_binaria_rec(a, med + 1, fin, x);
-    return busqueda_binaria_rec(a, ini, med - 1, x);
-}
-
 /* Opcion 7 - Extra: ordenar, buscar y recorrer recursivamente */
 static void opcion_ordenar_buscar(const Buffer *b, const ListaEventos *ev)
 {
@@ -819,7 +803,7 @@ static void opcion_ordenar_buscar(const Buffer *b, const ListaEventos *ev)
         printf("\n  1. Lecturas ordenadas (menor a mayor)\n");
         printf("  2. Lecturas ordenadas (mayor a menor)\n");
         printf("  3. Mediana\n");
-        printf("  4. Buscar un valor (binaria vs lineal)\n");
+        printf("  4. Buscar un valor (busqueda lineal)\n");
         printf("  5. Eventos del mas reciente al mas antiguo (recursivo)\n");
         printf("  0. Volver\n");
         if (!leer_entero("  Opcion: ", 0, 5, &op) || op == 0)
@@ -850,25 +834,18 @@ static void opcion_ordenar_buscar(const Buffer *b, const ListaEventos *ev)
             printf("  Mediana: %.2f\n", med);
         } else {
             double x;
-            int pos, hallados = 0;
+            int hallados = 0;
 
             if (!leer_real("  Valor a buscar: ", &x))
                 break;
-            pos = busqueda_binaria_rec(orden, 0, b->n - 1, x);
-            if (pos < 0) {
-                printf("  El valor %.2f no existe en las lecturas.\n", x);
-                continue;
-            }
-            printf("  Binaria : el valor existe (posicion %d del arreglo ordenado).\n",
-                   pos + 1);
-            printf("  Lineal  : aparece en las lecturas:");
             for (i = 0; i < b->n; i++) {
                 if (fabs(b->datos[i] - x) < EPS) {
-                    printf(" %d", i + 1);
+                    printf("  Encontrado en la lectura %d\n", i + 1);
                     hallados++;
                 }
             }
-            printf("  (%d vez/veces)\n", hallados);
+            if (hallados == 0)
+                printf("  El valor %.2f no existe en las lecturas.\n", x);
         }
     }
     free(orden);
@@ -936,7 +913,5 @@ int main(void)
     pila_vaciar(&pila);
 
     printf("\nMemoria liberada. Fin del programa.\n");
-    return EXIT_SUCCESS;
-}
     return EXIT_SUCCESS;
 }
