@@ -1,4 +1,3 @@
-
 /*
  * ============================================================================
  *  PROYECTO "ESTACION VIGIA"  -  Corte de proyecto (Fases 1, 2 y 3)
@@ -7,6 +6,7 @@
  *  Fase 1: Buffer dinamico de lecturas + estadisticas (malloc/realloc/free)
  *  Fase 2: Registro de eventos/alertas con LISTA ENLAZADA
  *  Fase 3: COLA de comandos (FIFO) + PILA de "deshacer" (LIFO)
+ *  Extra : RECURSION, ORDENAMIENTO (merge sort) y BUSQUEDA (binaria/lineal)
  *
  *  Tipos Abstractos de Datos (TAD) usados:
  *     Buffer         -> arreglo dinamico de lecturas
@@ -30,6 +30,7 @@
 #define MAX_CAPTURA   1000
 #define UMBRAL_ALTO   80.0
 #define UMBRAL_BAJO   20.0
+#define EPS           1e-9      /* tolerancia para comparar reales */
 
 /* ======================================================================== */
 /*  UTILIDADES DE ENTRADA SEGURA (no truena con entradas raras)             */
@@ -726,6 +727,154 @@ static void opcion_deshacer(Pila *pila, Actuador *act)
 }
 
 /* ======================================================================== */
+/*  EXTRA - RECURSION, ORDENAMIENTO Y BUSQUEDA                              */
+/* ======================================================================== */
+
+/* ----- RECURSION sobre la lista enlazada -----
+ * Caso base: nodo NULL. Caso recursivo: primero se baja hasta el final y
+ * se imprime al REGRESAR, por eso salen del mas reciente al mas antiguo.
+ * (En una lista simple recorrerla al reves de forma iterativa necesitaria
+ * una pila auxiliar; la recursion usa la pila de llamadas.)              */
+static void eventos_inverso_rec(const Evento *e)
+{
+    if (e == NULL)
+        return;
+    eventos_inverso_rec(e->sig);
+    evento_imprimir(e);
+}
+
+/* ----- ORDENAMIENTO: merge sort recursivo, O(n log n) garantizado -----
+ * Se ordena una COPIA del buffer para no alterar el orden cronologico
+ * original (los eventos guardan el numero de lectura que los origino). */
+static void mezclar(double *a, double *tmp, int ini, int med, int fin)
+{
+    int i = ini, j = med + 1, k = ini;
+
+    while (i <= med && j <= fin)
+        tmp[k++] = (a[i] <= a[j]) ? a[i++] : a[j++];
+    while (i <= med)
+        tmp[k++] = a[i++];
+    while (j <= fin)
+        tmp[k++] = a[j++];
+    for (k = ini; k <= fin; k++)
+        a[k] = tmp[k];
+}
+
+static void merge_sort_rec(double *a, double *tmp, int ini, int fin)
+{
+    int med;
+
+    if (ini >= fin)                     /* caso base: 0 o 1 elemento */
+        return;
+    med = ini + (fin - ini) / 2;
+    merge_sort_rec(a, tmp, ini, med);
+    merge_sort_rec(a, tmp, med + 1, fin);
+    mezclar(a, tmp, ini, med, fin);
+}
+
+/* Devuelve una copia ordenada ascendente (liberar con free) o NULL. */
+static double *buffer_copia_ordenada(const Buffer *b)
+{
+    double *copia, *tmp;
+
+    if (b->n == 0)
+        return NULL;
+    copia = (double *)malloc((size_t)b->n * sizeof(double));
+    tmp   = (double *)malloc((size_t)b->n * sizeof(double));
+    if (copia == NULL || tmp == NULL) {
+        free(copia);
+        free(tmp);
+        return NULL;
+    }
+    memcpy(copia, b->datos, (size_t)b->n * sizeof(double));
+    merge_sort_rec(copia, tmp, 0, b->n - 1);
+    free(tmp);
+    return copia;
+}
+
+/* ----- BUSQUEDA BINARIA recursiva (requiere arreglo ordenado), O(log n) --
+ * Devuelve la posicion en el arreglo ordenado o -1 si no existe.        */
+static int busqueda_binaria_rec(const double *a, int ini, int fin, double x)
+{
+    int med;
+
+    if (ini > fin)                      /* caso base: no encontrado */
+        return -1;
+    med = ini + (fin - ini) / 2;
+    if (fabs(a[med] - x) < EPS)         /* caso base: encontrado */
+        return med;
+    if (a[med] < x)
+        return busqueda_binaria_rec(a, med + 1, fin, x);
+    return busqueda_binaria_rec(a, ini, med - 1, x);
+}
+
+/* Opcion 7 - Extra: ordenar, buscar y recorrer recursivamente */
+static void opcion_ordenar_buscar(const Buffer *b, const ListaEventos *ev)
+{
+    double *orden = buffer_copia_ordenada(b);
+    int op, i;
+
+    printf("\n--- Ordenamiento y busqueda ---\n");
+    for (;;) {
+        printf("\n  1. Lecturas ordenadas (menor a mayor)\n");
+        printf("  2. Lecturas ordenadas (mayor a menor)\n");
+        printf("  3. Mediana\n");
+        printf("  4. Buscar un valor (binaria vs lineal)\n");
+        printf("  5. Eventos del mas reciente al mas antiguo (recursivo)\n");
+        printf("  0. Volver\n");
+        if (!leer_entero("  Opcion: ", 0, 5, &op) || op == 0)
+            break;
+
+        if (op == 5) {
+            if (ev->cabeza == NULL)
+                printf("  (no hay eventos registrados)\n");
+            else
+                eventos_inverso_rec(ev->cabeza);
+            continue;
+        }
+        if (orden == NULL) {
+            printf("  (no hay lecturas; usa la opcion 1 del menu principal)\n");
+            continue;
+        }
+
+        if (op == 1) {
+            for (i = 0; i < b->n; i++)
+                printf("  %3d. %7.2f\n", i + 1, orden[i]);
+        } else if (op == 2) {
+            for (i = b->n - 1; i >= 0; i--)
+                printf("  %3d. %7.2f\n", b->n - i, orden[i]);
+        } else if (op == 3) {
+            double med = (b->n % 2)
+                       ? orden[b->n / 2]
+                       : (orden[b->n / 2 - 1] + orden[b->n / 2]) / 2.0;
+            printf("  Mediana: %.2f\n", med);
+        } else {
+            double x;
+            int pos, hallados = 0;
+
+            if (!leer_real("  Valor a buscar: ", &x))
+                break;
+            pos = busqueda_binaria_rec(orden, 0, b->n - 1, x);
+            if (pos < 0) {
+                printf("  El valor %.2f no existe en las lecturas.\n", x);
+                continue;
+            }
+            printf("  Binaria : el valor existe (posicion %d del arreglo ordenado).\n",
+                   pos + 1);
+            printf("  Lineal  : aparece en las lecturas:");
+            for (i = 0; i < b->n; i++) {
+                if (fabs(b->datos[i] - x) < EPS) {
+                    printf(" %d", i + 1);
+                    hallados++;
+                }
+            }
+            printf("  (%d vez/veces)\n", hallados);
+        }
+    }
+    free(orden);
+}
+
+/* ======================================================================== */
 /*  PROGRAMA PRINCIPAL                                                      */
 /* ======================================================================== */
 
@@ -738,6 +887,7 @@ static void mostrar_menu(void)
     printf("4. Enviar comando al actuador (cola)       <- Fase 3\n");
     printf("5. Ejecutar comandos pendientes            <- Fase 3\n");
     printf("6. Deshacer ultimo comando (pila)          <- Fase 3\n");
+    printf("7. Ordenar y buscar (recursion)            <- Extra\n");
     printf("0. Salir (libera toda la memoria)\n");
 }
 
@@ -764,7 +914,7 @@ int main(void)
 
     while (opcion != 0) {
         mostrar_menu();
-        if (!leer_entero("Opcion: ", 0, 6, &opcion))
+        if (!leer_entero("Opcion: ", 0, 7, &opcion))
             opcion = 0;                 /* EOF: salir limpiamente */
 
         switch (opcion) {
@@ -774,6 +924,7 @@ int main(void)
             case 4: opcion_enviar_comando(&cola, &contador_cmd, &actuador); break;
             case 5: opcion_ejecutar(&cola, &pila, &actuador);               break;
             case 6: opcion_deshacer(&pila, &actuador);                      break;
+            case 7: opcion_ordenar_buscar(&buffer, &eventos);               break;
             default: break;
         }
     }
@@ -785,5 +936,7 @@ int main(void)
     pila_vaciar(&pila);
 
     printf("\nMemoria liberada. Fin del programa.\n");
+    return EXIT_SUCCESS;
+}
     return EXIT_SUCCESS;
 }
