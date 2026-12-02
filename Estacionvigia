@@ -858,13 +858,13 @@ static void opcion_ordenar_buscar(const Buffer *b, const ListaEventos *ev)
 static void mostrar_menu(void)
 {
     printf("\n===== ESTACION VIGIA =====\n");
-    printf("1. Capturar lecturas (buffer dinamico)     <- Fase 1\n");
-    printf("2. Ver lecturas y estadisticas             <- Fase 1\n");
-    printf("3. Ver registro de eventos/alertas         <- Fase 2\n");
-    printf("4. Enviar comando al actuador (cola)       <- Fase 3\n");
-    printf("5. Ejecutar comandos pendientes            <- Fase 3\n");
-    printf("6. Deshacer ultimo comando (pila)          <- Fase 3\n");
-    printf("7. Ordenar y buscar (recursion)            <- Extra\n");
+    printf("1. Capturar lecturas (buffer dinamico);     
+    printf("2. Ver lecturas y estadisticas;             
+    printf("3. Ver registro de eventos/alertas;       
+    printf("4. Enviar comando al actuador (cola);      
+    printf("5. Ejecutar comandos pendientes;     
+    printf("6. Deshacer ultimo comando (pila);       
+    printf("7. Ordenar y buscar (recursion);
     printf("0. Salir (libera toda la memoria)\n");
 }
 
